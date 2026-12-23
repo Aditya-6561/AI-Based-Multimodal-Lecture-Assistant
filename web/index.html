@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="theme-color" content="#f6f7fb" />
+    <title>AI-Based Multimodal Lecture Assistant</title>
+    <link rel="icon" href="icon.svg" />
+    <link
+      rel="preload"
+      as="font"
+      href="dm-sans.ttf"
+      type="font/ttf"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="study.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header class="mast">
+      <div class="wrap nav">
+        <div class="brand">
+          <img src="icon.svg" alt="" width="37" height="37" /><span class="fulltitle">AI-Based Multimodal Lecture Assistant</span><span class="shorttitle">Lecture Assistant</span>
+        </div>
+        <div class="tools">
+          <button data-act="help" class="quiet" aria-label="How it works">
+            <i data-icon="help"></i><span>How it works</span>
+          </button>
+          <button data-act="library" class="primary">
+            <i data-icon="books"></i>Open lecture
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section id="material" aria-label="Lecture">
+        <div class="heading">
+          <div class="hdleft">
+            <button
+              class="titleToggle"
+              data-act="library"
+              aria-label="Choose lecture"
+            >
+              <h1 id="topic">Dijkstra’s Algorithm</h1>
+              <i data-icon="down"></i>
+            </button>
+            <div class="meta">
+              <span id="teacher">Abdul Bari</span><span id="duration"></span>
+            </div>
+          </div>
+          <a
+            id="youtube"
+            target="_blank"
+            rel="noopener"
+            aria-label="Open on YouTube"
+            title="Open on YouTube"
+            ><i data-icon="youtube"></i><span>YouTube</span
+            ><i data-icon="external"></i
+          ></a>
+        </div>
+        <div class="media" id="media">
+          <div id="screen">
+            <div id="still">
+              <img id="frame" alt="Lecture whiteboard" /><button
+                data-act="zoom"
+                class="zoom"
+                aria-label="Enlarge diagram"
+                title="Enlarge diagram"
+              >
+                <i data-icon="expand"></i>
+              </button>
+            </div>
+            <div id="video" hidden></div>
+          </div>
+          <div id="player">
+            <button
+              data-act="play"
+              aria-label="Play lecture"
+              title="Play lecture"
+            >
+              <i data-icon="play"></i>
+            </button>
+            <span id="elapsed"></span>
+            <input
+              id="time"
+              type="range"
+              value="340"
+              min="0"
+              max="1116"
+              step="1"
+              aria-label="Seek in transcript and video"
+            />
+            <span id="total"></span>
+            <button
+              data-act="board"
+              id="boardSwitch"
+              title="Show whiteboard screenshot"
+              aria-label="Show whiteboard screenshot"
+            >
+              <i data-icon="image"></i>
+            </button>
+          </div>
+        </div>
+        <section class="below panel">
+          <div class="bar">
+            <div class="tabs">
+              <button class="tab selected" data-act="transcript">
+                <i data-icon="lines"></i>Transcript
+              </button>
+            </div>
+            <button
+              class="round"
+              data-act="find"
+              aria-label="Search captions"
+              title="Search captions"
+            >
+              <i data-icon="search"></i>
+            </button>
+          </div>
+          <div id="findbar" hidden>
+            <input
+              id="find"
+              type="search"
+              placeholder="Find words in this transcript"
+              aria-label="Find words in this transcript"
+            /><button
+              class="round"
+              data-act="closeFind"
+              aria-label="Close search"
+            >
+              <i data-icon="x"></i>
+            </button>
+          </div>
+          <div
+            id="transcript"
+            tabindex="0"
+            aria-label="Time-coded captions"
+          ></div>
+        </section>
+      </section>
+      <section class="panel chat" aria-labelledby="chatTitle">
+        <div class="chatHead">
+          <div class="headName">
+            <i data-icon="spark"></i>
+            <h2 id="chatTitle">Lecture chat</h2>
+          </div>
+          <div class="tools">
+            <button id="mode" class="mode" data-act="help">Connecting…</button>
+            <button
+              data-act="reset"
+              class="round"
+              aria-label="New conversation"
+              title="New conversation"
+            >
+              <i data-icon="restart"></i>
+            </button>
+          </div>
+        </div>
+        <div
+          id="dialogue"
+          role="log"
+          aria-label="Conversation"
+          aria-live="polite"
+        ></div>
+        <div id="compose">
+          <div id="suggestions"></div>
+          <form id="ask">
+            <div id="filePreview" hidden>
+              <img alt="Question screenshot" /><span></span
+              ><button
+                type="button"
+                class="round"
+                data-act="remove"
+                aria-label="Remove screenshot"
+              >
+                <i data-icon="x"></i>
+              </button>
+            </div>
+            <textarea
+              rows="1"
+              id="question"
+              maxlength="700"
+              aria-label="Ask a question"
+              placeholder="Ask about this lecture…"
+            ></textarea>
+            <div class="composeBar">
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                id="upload"
+                hidden
+              />
+              <button
+                class="round"
+                type="button"
+                data-act="attach"
+                title="Attach a screenshot"
+                aria-label="Attach a screenshot"
+                hidden
+              >
+                <i data-icon="paperclip"></i><span>Upload</span>
+              </button>
+              <button
+                type="button"
+                id="timePin"
+                data-act="pin"
+                title="Include this playback time"
+                aria-pressed="true"
+              >
+                <i data-icon="clock"></i><span></span>
+              </button>
+              <button
+                type="button"
+                id="boardPin"
+                data-act="attachBoard"
+                aria-pressed="false"
+                hidden
+                title="Use the saved diagram"
+              >
+                <i data-icon="image"></i>Board
+              </button>
+              <button
+                type="submit"
+                id="send"
+                class="primary"
+                aria-label="Send question"
+              >
+                <i data-icon="send"></i>
+              </button>
+            </div>
+          </form>
+          <div id="hint"></div>
+        </div>
+      </section>
+    </main>
+    <dialog id="modal">
+      <div class="modalTop">
+        <h2 id="modalTitle"></h2>
+        <button class="round" data-act="close" aria-label="Close dialog">
+          <i data-icon="x"></i>
+        </button>
+      </div>
+      <div id="modalBody"></div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>
