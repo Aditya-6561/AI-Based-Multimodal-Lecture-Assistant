@@ -1,0 +1,30 @@
+# Local credentials and environments
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.pem
+*.key
+.venv*/
+venv/
+.publish-env/
+# Machine-generated files and personal uploads
+__pycache__/
+*.py[cod]
+*.log
+*.pkl
+*.faiss
+*.npy
+cache/
+uploads/
+models/
+.ipynb_checkpoints/
+.pytest_cache/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.zip
+# The two packaged examples are safe numeric matrices, not Python objects.
+!lectures/XB4MIexjvY0/vectors.npy
+!lectures/FtN3BYH2Zes/vectors.npy
