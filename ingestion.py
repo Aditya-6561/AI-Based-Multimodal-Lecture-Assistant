@@ -8,7 +8,10 @@ import re
 
 from urllib.parse import urlparse, parse_qs
 
-from youtube_transcript_api import YouTubeTranscriptApi
+import time
+import requests
+from fastapi import HTTPException
+from pydantic import BaseModel, Field, ValidationError
 
 from langchain_core.documents import Document
 from langchain_community.vectorstores import FAISS
@@ -62,29 +65,165 @@ def extract_video_id(url):
     return video_id
 
 
+class _Caption(BaseModel):
+    text: str
+    offset: float = Field(ge=0, allow_inf_nan=False)
+    duration: float = Field(ge=0, allow_inf_nan=False)
+
+
 def fetch_transcript(video_id):
 
-    from requests import Session
+    # Step 1: Read Supadata API key
+    key = os.getenv("SUPADATA_API_KEY", "").strip()
 
-    class BoundedSession(Session):
-        def request(self, *args, **kwargs):
-            kwargs["timeout"] = (5, 15)
-            return super().request(*args, **kwargs)
+    if not key:
+        raise HTTPException(
+            503,
+            "Supadata API key is missing."
+        )
 
-    api = YouTubeTranscriptApi(http_client=BoundedSession())
+    api = "https://api.supadata.ai/v1/transcript"
 
-    transcript = api.fetch(video_id, languages=["en"])
+    # Step 2: Handle Supadata API requests
+    def get(endpoint, **params):
 
-    return [
-        {
-            "text": snippet.text,
-            "start_time": snippet.start,
-            "end_time": snippet.start + snippet.duration,
-            "duration": snippet.duration,
-            "video_id": video_id,
-        }
-        for snippet in transcript
-    ]
+        try:
+            r = requests.get(
+                endpoint,
+                headers={"x-api-key": key},
+                params=params,
+                timeout=(5, 25),
+                allow_redirects=False
+            )
+
+            if r.status_code == 206:
+                raise HTTPException(
+                    422,
+                    "No existing captions are available."
+                )
+
+            if r.status_code == 429:
+                raise HTTPException(
+                    429,
+                    "Supadata rate or credit limit reached."
+                )
+
+            if r.status_code not in (200, 202):
+                raise HTTPException(
+                    502,
+                    f"Supadata returned HTTP {r.status_code}."
+                )
+
+            data = r.json()
+
+        except (requests.RequestException, ValueError):
+            raise HTTPException(
+                502,
+                "Could not read Supadata's response."
+            ) from None
+
+        if not isinstance(data, dict):
+            raise HTTPException(
+                502,
+                "Unexpected Supadata response."
+            )
+
+        return data
+
+    # Step 3: Fetch existing YouTube captions
+    print(
+        "Fetching native captions from Supadata:",
+        video_id,
+        flush=True
+    )
+
+    data = get(
+        api,
+        url=f"https://www.youtube.com/watch?v={video_id}",
+        lang="en",
+        mode="native",
+        text="false"
+    )
+
+    # Step 4: Handle asynchronous responses
+    if data.get("jobId"):
+
+        job = api + "/" + data["jobId"]
+        deadline = time.monotonic() + 60
+
+        while time.monotonic() < deadline:
+
+            time.sleep(2)
+
+            data = get(job)
+
+            if data.get("status") == "completed":
+                data = data.get("result") or data
+                break
+
+            if data.get("status") == "failed":
+                raise HTTPException(
+                    502,
+                    "Supadata could not fetch the captions."
+                )
+
+        else:
+            raise HTTPException(
+                504,
+                "Caption retrieval timed out."
+            )
+
+    # Step 5: Validate transcript response
+    rows = data.get("content") if isinstance(data, dict) else None
+
+    if not isinstance(rows, list) or not rows:
+        raise HTTPException(
+            422,
+            "No timestamped captions were returned."
+        )
+
+    if str(data.get("lang", "")).lower().split("-")[0] != "en":
+        raise HTTPException(
+            422,
+            "No English captions were returned."
+        )
+
+    # Step 6: Convert into our existing transcript format
+    transcript = []
+
+    try:
+        for row in rows:
+
+            cue = _Caption.model_validate(row)
+
+            if cue.text.strip():
+
+                transcript.append({
+                    "text": cue.text.strip(),
+                    "start_time": cue.offset / 1000,
+                    "end_time": (
+                        cue.offset + cue.duration
+                    ) / 1000,
+                    "duration": cue.duration / 1000,
+                    "video_id": video_id
+                })
+
+    except ValidationError:
+        raise HTTPException(
+            502,
+            "Invalid Supadata caption data."
+        ) from None
+
+    if not transcript:
+        raise HTTPException(
+            422,
+            "The captions were empty."
+        )
+
+    return sorted(
+        transcript,
+        key=lambda cue: cue["start_time"]
+    )
 
 
 def tokenize_text(text):
